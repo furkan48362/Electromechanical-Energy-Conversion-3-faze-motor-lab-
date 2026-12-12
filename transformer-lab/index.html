@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Three-Phase Transformer &amp; Neutral Shift Analysis + 3D Motor Lab</title>
+  <meta name="description" content="Scenario A: Phase voltage distortion and neutral point shift (Yyn0 vs. Dyn11) under unbalanced loads and EV charger three-phase to single-phase fallback, with Python/MATLAB code, interactive 3D Induction Motor Laboratory, and Gemini AI Electrical Engineer." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}]});"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- TOP NAVIGATION BAR -->
+  <nav class="navbar">
+    <a href="#top" class="nav-brand">
+      <div class="nav-logo" aria-hidden="true">
+        <span style="--c:var(--ph-a)"></span>
+        <span style="--c:var(--ph-b)"></span>
+        <span style="--c:var(--ph-c)"></span>
+      </div>
+      <div>
+        <strong>3~ Power Systems Lab</strong>
+        <small>Transformer Neutral Shift &amp; 3D Motor Platform</small>
+      </div>
+    </a>
+    <div class="nav-links">
+      <a href="#section-1">1. Model</a>
+      <a href="#section-2">2. Problem &amp; EV Case</a>
+      <a href="#simulator">⚡ Live Transformer Sim</a>
+      <a href="#section-3">3. Python &amp; MATLAB</a>
+      <a href="#section-4">4. Comparison</a>
+      <a href="#section-5">5. Field Notes</a>
+      <a href="#motor-lab" class="highlight">⚙ 3D Motor Lab</a>
+      <a href="#ai-open" id="nav-ai-btn" style="color:#c4b5fd;border:1px solid rgba(167,139,250,.35)">🤖 AI Engineer</a>
+    </div>
+  </nav>
+
+  <!-- HERO / PRESENTATION HEADER -->
+  <header id="top" class="hero">
+    <div class="container hero-grid">
+      <div>
+        <span class="section-tag">Electrical Engineering Presentation · Scenario A</span>
+        <h1><span class="grad">Unbalanced Loading &amp; Neutral Shift</span> in Three-Phase Transformers</h1>
+        <p>
+          An interactive engineering investigation of neutral point displacement ($\mathbf{V}_{N'O}$), phase voltage
+          distortion across vector groups (<strong>Yyn0 / Floating Neutral vs. Dyn11</strong>),
+          <strong>three-phase AC EV charging stations dropping to single-phase operation</strong>, and their
+          electromechanical impact on a <strong>3D Three-Phase Induction Motor</strong> fed from the secondary bus.
+        </p>
+        <div class="hero-actions">
+          <a href="#simulator" class="btn btn-primary">⚡ Open Transformer Simulator</a>
+          <a href="#section-3" class="btn">🐍 Python / MATLAB Code</a>
+          <a href="#motor-lab" class="btn">⚙ Launch 3D Induction Motor Lab</a>
+        </div>
+      </div>
+
+      <div class="hero-summary">
+        <h3>Case Study Summary (100 kVA, 400 V Transformer · EV Single-Phase Fallback)</h3>
+        <div class="kpi-list">
+          <div class="kpi bad">
+            <span>Broken / Floating Neutral (Y-Y)</span>
+            <b>310.7 V / 106.3 V</b>
+            <small style="color:var(--muted);font-size:.7rem;display:block">$\Delta V_N = 122.7\text{ V}$ severe overvoltage!</small>
+          </div>
+          <div class="kpi bad">
+            <span>Yyn0 (Ungrounded Primary Star)</span>
+            <b>276.0 V / 187.2 V</b>
+            <small style="color:var(--muted);font-size:.7rem;display:block">$\Delta V_N = 52.1\text{ V}$ ($Z_0 \gg Z_1$)</small>
+          </div>
+          <div class="kpi good">
+            <span>Dyn11 (Delta - Grounded Wye)</span>
+            <b>232.1 V / 222.6 V</b>
+            <small style="color:var(--muted);font-size:.7rem;display:block">$\Delta V_N = 5.4\text{ V}$ (EN 50160 compliant)</small>
+          </div>
+          <div class="kpi">
+            <span>EV Charging Power &amp; Time (60 kWh)</span>
+            <b>22 kW → 7.3 kW</b>
+            <small style="color:var(--muted);font-size:.7rem;display:block">Time: $2.7\text{ h} \rightarrow 8.2\text{ h}$ ($3\times$ slower)</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ==================== SECTION 1: PHYSICAL & PHASOR MODEL ==================== -->
+    <section id="section-1">
+      <span class="section-tag">Section 1 · Introduction &amp; Physical Model</span>
+      <h2 class="section-title">Three-Phase Transformer Equivalent Circuit &amp; Zero-Sequence Model</h2>
+      <p class="section-lead">
+        While a balanced three-phase transformer can be analyzed via a single-phase per-unit equivalent circuit,
+        unbalanced loading introduces <strong>zero-sequence current ($I_0$)</strong> whose magnetic and electrical return path depends critically on the winding vector group.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Symmetrical Components &amp; Phase Impedance Matrix ($\mathbf{Z}_{abc}$)</h3>
+          <p>
+            With secondary-referred ideal internal phase EMFs $\mathbf{E}_{abc} = [E_A, E_B, E_C]^T$ ($120^\circ$ displaced, $230.94\text{ V}$ RMS),
+            positive/negative-sequence leakage impedance $Z_1 = Z_2 = R_{eq} + jX_{eq}$, and zero-sequence impedance $Z_0$, the phase-domain terminal equation is:
+          </p>
+          <div class="formula-box">
+            $$\mathbf{V}_{abc} = \mathbf{E}_{abc} - \mathbf{Z}_{abc}\,\mathbf{I}_{abc}, \qquad \mathbf{Z}_{abc} = \begin{bmatrix} Z_s & Z_m & Z_m \\ Z_m & Z_s & Z_m \\ Z_m & Z_m & Z_s \end{bmatrix}$$
+          </div>
+          <div class="formula-box">
+            $$Z_s = \frac{Z_0 + 2Z_1}{3}, \qquad Z_m = \frac{Z_0 - Z_1}{3}, \qquad I_N = I_A + I_B + I_C = 3I_0$$
+          </div>
+          <p>
+            <strong>Key Physical Distinction:</strong> In a <code>Yyn0</code> transformer (ungrounded primary star), no primary zero-sequence current can flow ($I_{0,\text{pri}} = 0$) to balance the secondary ampere-turns. Zero-sequence flux is forced through oil, air, and the steel tank wall, yielding a huge zero-sequence impedance $Z_0 \approx (15\text{–}50)\,Z_1$. Conversely, in a <code>Dyn11</code> connection, circulating current inside the closed primary delta winding immediately balances $I_0$, keeping $Z_0 \approx Z_1$.
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>Reference Distribution Transformer Parameters</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Parameter</th>
+                  <th>Symbol</th>
+                  <th>Value</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Rated Apparent Power</td>
+                  <td class="mono">$S_n$</td>
+                  <td class="mono">100 kVA</td>
+                  <td>Distribution / EV Charging Substation</td>
+                </tr>
+                <tr>
+                  <td>Voltage Ratio &amp; Frequency</td>
+                  <td class="mono">$V_1 / V_2$</td>
+                  <td class="mono">10.5 kV / 400 V</td>
+                  <td>$V_{ph} = 230.94\text{ V}$, $f = 50\text{ Hz}$</td>
+                </tr>
+                <tr>
+                  <td>Short-Circuit Impedance</td>
+                  <td class="mono">$\%u_k$</td>
+                  <td class="mono">5.0%</td>
+                  <td>$Z_{base} = 1.60\,\Omega \Rightarrow |Z_1| = 0.08\,\Omega$</td>
+                </tr>
+                <tr>
+                  <td>$X_{eq} / R_{eq}$ Ratio</td>
+                  <td class="mono">$X/R$</td>
+                  <td class="mono">4.0</td>
+                  <td>$R_{eq} = 0.0194\,\Omega$, $X_{eq} = 0.0776\,\Omega$</td>
+                </tr>
+                <tr>
+                  <td>Zero-Sequence Impedance</td>
+                  <td class="mono">$Z_0$</td>
+                  <td class="mono">Dyn11: $1\cdot Z_1$<br/>Yyn0: $35\cdot Z_1$</td>
+                  <td>Delta circulating balance vs. ungrounded star</td>
+                </tr>
+                <tr>
+                  <td>Neutral Conductor Impedance</td>
+                  <td class="mono">$Z_N$</td>
+                  <td class="mono">$0.05 + j0.02\,\Omega$</td>
+                  <td>4-wire feeder cable ($\infty$ if open/broken)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 2: PROBLEM STATEMENT & EV CHARGER CASE ==================== -->
+    <section id="section-2">
+      <span class="section-tag">Section 2 · Problem Statement &amp; Field Case Study</span>
+      <h2 class="section-title">Why Do Phase Voltages Distort? (EV Charger Single-Phase Fallback Scenario)</h2>
+      <p class="section-lead">
+        In real-world three-phase AC electric vehicle charging stations ($22\text{ kW}$, $3\times 32\text{ A}$), phase loss, contactor fallback, or on-board charger (OBC) derating from <strong>three-phase to single-phase operation</strong> slashes charging capacity and imposes severe phase unbalance on the upstream transformer.
+      </p>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3>1. Charging Power &amp; Duration Impact</h3>
+          <p>
+            At the same per-phase current rating ($I_{max} = 32\text{ A}$, $\cos\varphi \approx 0.99$), dropping from three phases to one phase reduces active power to exactly $1/3$:
+          </p>
+          <div class="formula-box">
+            $$P_{3\phi} = \sqrt{3} V_L I_L \cos\varphi \approx 21.95\text{ kW}$$
+            $$P_{1\phi} = V_{ph} I_L \cos\varphi \approx 7.32\text{ kW}$$
+          </div>
+          <p>
+            For a $60\text{ kWh}$ EV battery pack, full charging time increases from <strong>2.73 hours to 8.20 hours</strong>.
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>2. Neutral Shift Mechanism</h3>
+          <p>
+            When heavy load concentrates on Phase A, the load star-point potential $V_{N'O}$ shifts away from ground reference (Millman’s Theorem):
+          </p>
+          <div class="formula-box">
+            $$V_{N'O} = \frac{Y_A E_A + Y_B E_B + Y_C E_C}{Y_A + Y_B + Y_C + Y_N}$$
+          </div>
+          <p>
+            If neutral admittance $Y_N \to 0$ (broken neutral) or the transformer is `Yyn0` ($Z_0 \gg Z_1$), the neutral point is pulled toward heavily loaded Phase A: <strong>$V_{AN'}$ sags sharply while lightly loaded phases $V_{BN'}$ and $V_{CN'}$ experience destructive overvoltage!</strong>
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>3. Evaluation Metrics &amp; Grid Standards</h3>
+          <p><strong>EN 50160 &amp; IEC 61000-2-2 Compliance Limits:</strong></p>
+          <ul style="margin:0;padding-left:18px;color:#cbd5e1;font-size:.88rem">
+            <li><strong>Phase Voltage Tolerance:</strong> Nominal $230\text{ V} \pm 10\%$ ($207\text{ V} \text{ – } 253\text{ V}$ operating band).</li>
+            <li><strong>Negative-Sequence Unbalance ($\text{VUF}_2$):</strong> $|V_2|/|V_1| \le 2\%$ (thermal derating limit for three-phase induction motors).</li>
+            <li><strong>Zero-Sequence Ratio ($\text{VUF}_0$):</strong> $|V_0|/|V_1|$ — primary indicator of neutral displacement and single-phase equipment overvoltage risk.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== INTERACTIVE LIVE TRANSFORMER SIMULATOR ==================== -->
+    <section id="simulator">
+      <span class="section-tag">Interactive Engineering Experiment · Scenario A</span>
+      <h2 class="section-title">Live Three-Phase Transformer &amp; Neutral Shift Simulator</h2>
+      <p class="section-lead">
+        Adjust per-phase active loads ($P_A, P_B, P_C$), winding vector group (<strong>Dyn11</strong>, <strong>Yyn0 Ungrounded Primary</strong>, <strong>Y-Y Floating Neutral</strong>),
+        and short-circuit impedance to observe neutral displacement in the phasor triangle and instantaneous 50 Hz waveform distortion in real time.
+      </p>
+
+      <div class="sim-layout">
+        <!-- LEFT CONTROL CARD -->
+        <aside class="card sim-controls">
+          <h3>Quick Scenario Presets</h3>
+          <div class="preset-grid">
+            <button class="preset-btn" data-preset="balanced">✅ Balanced 3~ EV<br/><small style="color:var(--muted)">22+22+22 kW (Dyn11)</small></button>
+            <button class="preset-btn active" data-preset="ev_yy">⚠️ EV 1-Phase Drop<br/><small style="color:var(--muted)">Yyn0 Ungrounded Pri.</small></button>
+            <button class="preset-btn" data-preset="ev_dyn">🛡 EV 1-Phase Drop<br/><small style="color:var(--muted)">Dyn11 Mitigation</small></button>
+            <button class="preset-btn" data-preset="broken_n">🔥 Broken Neutral<br/><small style="color:var(--muted)">Y-Y Floating Neutral</small></button>
+          </div>
+
+          <div class="ctrl-field">
+            <label>Vector Group</label>
+            <div class="seg-group" id="conn-select">
+              <button data-conn="Dyn11">Dyn11 (Δ-Yg)</button>
+              <button data-conn="Yy_isolated" class="active">Yyn0 (Iso. Y)</button>
+              <button data-conn="Yy_floating">Y-Y (Floating N)</button>
+            </div>
+          </div>
+
+          <div class="ctrl-field">
+            <label for="pa"><span>Phase A Load ($P_A$ — EV)</span> <output id="pa-out">22.3 kW</output></label>
+            <input type="range" id="pa" min="0" max="60" step="0.5" value="22.3" />
+          </div>
+
+          <div class="ctrl-field">
+            <label for="pb"><span>Phase B Load ($P_B$)</span> <output id="pb-out">5.0 kW</output></label>
+            <input type="range" id="pb" min="0" max="60" step="0.5" value="5.0" />
+          </div>
+
+          <div class="ctrl-field">
+            <label for="pc"><span>Phase C Load ($P_C$)</span> <output id="pc-out">5.0 kW</output></label>
+            <input type="range" id="pc" min="0" max="60" step="0.5" value="5.0" />
+          </div>
+
+          <div class="ctrl-field">
+            <label for="pf"><span>Load Power Factor ($\cos\varphi$)</span> <output id="pf-out">0.95</output></label>
+            <input type="range" id="pf" min="0.60" max="1.00" step="0.01" value="0.95" />
+          </div>
+
+          <div class="ctrl-field">
+            <label for="uk"><span>Short-Circuit Impedance ($\%u_k$)</span> <output id="uk-out">5.0%</output></label>
+            <input type="range" id="uk" min="3.0" max="10.0" step="0.5" value="5.0" />
+          </div>
+
+          <div class="ctrl-field">
+            <label for="zn"><span>Neutral Line Resistance ($R_N$)</span> <output id="zn-out">0.05 Ω</output></label>
+            <input type="range" id="zn" min="0.00" max="1.00" step="0.02" value="0.05" />
+          </div>
+        </aside>
+
+        <!-- RIGHT METRICS & CHARTS -->
+        <div>
+          <div id="sim-alert" class="alert-banner alert-warn">Computing phasor solution…</div>
+
+          <div class="sim-metrics">
+            <div class="metric-box">
+              <span>Phase A Voltage ($|V_{AN'}|$)</span>
+              <b id="m-va" style="color:var(--ph-a)">–</b>
+              <small id="m-va-pu">– p.u.</small>
+            </div>
+            <div class="metric-box">
+              <span>Phase B Voltage ($|V_{BN'}|$)</span>
+              <b id="m-vb" style="color:var(--ph-b)">–</b>
+              <small id="m-vb-pu">– p.u.</small>
+            </div>
+            <div class="metric-box">
+              <span>Phase C Voltage ($|V_{CN'}|$)</span>
+              <b id="m-vc" style="color:var(--ph-c)">–</b>
+              <small id="m-vc-pu">– p.u.</small>
+            </div>
+            <div class="metric-box">
+              <span>Neutral Shift ($|\mathbf{V}_{N'O}|$)</span>
+              <b id="m-vn">–</b>
+              <small id="m-in">Neutral current: – A</small>
+            </div>
+          </div>
+
+          <div class="sim-charts">
+            <div class="plot-card" id="plot-phasor"></div>
+            <div class="plot-card" id="plot-waves"></div>
+            <div class="plot-card" id="plot-bars"></div>
+            <div class="plot-card" id="plot-ev"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 3: PYTHON & MATLAB SIMULATION CODE ==================== -->
+    <section id="section-3">
+      <span class="section-tag">Section 3 · Solution Methodology &amp; Code</span>
+      <h2 class="section-title">Python &amp; MATLAB Simulation Scripts</h2>
+      <p class="section-lead">
+        Complete <strong>Python (`numpy`)</strong> and equivalent <strong>MATLAB</strong> implementations of the coupled three-phase symmetrical-component nodal solver powering the interactive simulator above.
+      </p>
+
+      <div>
+        <div class="code-tabs">
+          <div class="tab-btns">
+            <button class="tab-btn active" data-tab="py">🐍 Python (simulation.py)</button>
+            <button class="tab-btn" data-tab="mat">📐 MATLAB (trafo_neutral_shift.m)</button>
+          </div>
+          <button id="copy-code-btn" class="btn" style="padding:5px 12px;font-size:.76rem">📋 Copy Code</button>
+        </div>
+        <pre class="code-block"><code id="code-display"></code></pre>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 4: RESULTS & COMPARISON TABLE ==================== -->
+    <section id="section-4">
+      <span class="section-tag">Section 4 · Results &amp; Comparison</span>
+      <h2 class="section-title">Unbalanced Load Performance Across Transformer Vector Groups</h2>
+      <p class="section-lead">
+        Comparative results on a $100\text{ kVA}$, $400\text{ V}$, $\%u_k = 5\%$ transformer with $22.3\text{ kW}$ on Phase A (base building load + single-phase fallback EV charger) and $5.0\text{ kW}$ on Phases B and C:
+      </p>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Scenario / Vector Group</th>
+                <th>$|V_{AN'}|$ (Loaded Phase)</th>
+                <th>$|V_{BN'}|$</th>
+                <th>$|V_{CN'}|$</th>
+                <th>Neutral Shift $|V_{N'O}|$</th>
+                <th>Neutral Current $|I_N|$</th>
+                <th>Zero-Seq. $\%V_0$</th>
+                <th>EN 50160 ($\pm 10\%$)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Baseline: Balanced 3~ EV Charging (Dyn11)</strong><br/><small style="color:var(--muted)">$22.3 / 22.3 / 22.3\text{ kW}$</small></td>
+                <td class="mono">226.6 V</td>
+                <td class="mono">226.6 V</td>
+                <td class="mono">226.6 V</td>
+                <td class="mono">0.00 V</td>
+                <td class="mono">0.0 A</td>
+                <td class="mono">0.00%</td>
+                <td><span class="badge badge-ok">COMPLIANT</span></td>
+              </tr>
+              <tr>
+                <td><strong>Fault 1: Y-Y Broken / Floating Neutral</strong><br/><small style="color:var(--muted)">$22.3 / 5.0 / 5.0\text{ kW}$, $I_N = 0$</small></td>
+                <td class="mono" style="color:#f87171">106.3 V (-54%)</td>
+                <td class="mono" style="color:#f87171">308.6 V (+34%)</td>
+                <td class="mono" style="color:#f87171">310.7 V (+35%)</td>
+                <td class="mono" style="color:#f87171">122.66 V</td>
+                <td class="mono">0.0 A</td>
+                <td class="mono">53.46%</td>
+                <td><span class="badge badge-err">OVERVOLTAGE DAMAGE</span></td>
+              </tr>
+              <tr>
+                <td><strong>Fault 2: Yyn0 (Ungrounded Primary Star)</strong><br/><small style="color:var(--muted)">$22.3 / 5.0 / 5.0\text{ kW}$, $Z_0 = 35 Z_1$</small></td>
+                <td class="mono" style="color:#fbbf24">187.2 V (-19%)</td>
+                <td class="mono" style="color:#f87171">276.0 V (+20%)</td>
+                <td class="mono">232.3 V (+1%)</td>
+                <td class="mono" style="color:#fbbf24">52.08 V</td>
+                <td class="mono">53.9 A</td>
+                <td class="mono">22.76%</td>
+                <td><span class="badge badge-err">VIOLATION (~20% DEV)</span></td>
+              </tr>
+              <tr>
+                <td><strong>Solution: Dyn11 (Delta - Grounded Wye)</strong><br/><small style="color:var(--muted)">$22.3 / 5.0 / 5.0\text{ kW}$, $Z_0 \approx Z_1$</small></td>
+                <td class="mono" style="color:#4ade80">222.6 V (-3.6%)</td>
+                <td class="mono" style="color:#4ade80">232.1 V (+0.5%)</td>
+                <td class="mono" style="color:#4ade80">231.9 V (+0.4%)</td>
+                <td class="mono" style="color:#4ade80">5.43 V</td>
+                <td class="mono">74.6 A</td>
+                <td class="mono">2.37%</td>
+                <td><span class="badge badge-ok">COMPLIANT (&lt;4% DEV)</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 5: LIMITATIONS & FIELD NOTES ==================== -->
+    <section id="section-5">
+      <span class="section-tag">Section 5 · Limitations &amp; Real-World Engineering Notes</span>
+      <h2 class="section-title">Practical Constraints, Protection &amp; Field Applications</h2>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3>Yyn0 Neutral Loading Limit (10% Rule)</h3>
+          <p>
+            In utility distribution practice, neutral current in <code>Yyn0</code> transformers is restricted to <strong>10% of rated phase current</strong>; exceeding this causes stray zero-sequence flux to overheat structural tank walls. Standard practice for unbalanced urban and EV grids is specifying <strong>Dyn11</strong> or <strong>Yzn11 (Zig-Zag)</strong> vector groups.
+          </p>
+        </div>
+        <div class="card">
+          <h3>EV Charger Dynamic Load Management (DLM)</h3>
+          <p>
+            When an EV charger drops from three-phase to single-phase mode, the site controller (OCPP / Dynamic Load Management) must detect phase loss and either trip safely or re-allocate parallel single-phase EV sessions onto Phases B and C to actively balance transformer phase currents.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Model Assumptions &amp; Nonlinear Effects</h3>
+          <p>
+            This simulation models loads as constant impedance ($Z_{load}$) with a linear magnetic core. In physical networks, severe phase overvoltage ($>260\text{ V}$) drives the transformer core into magnetic saturation (injecting 3rd-harmonic neutral currents), while constant-power (SMPS/inverter) loads draw higher current during voltage sags, accelerating collapse.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== EMBEDDED 3D THREE-PHASE INDUCTION MOTOR LAB ==================== -->
+    <section id="motor-lab">
+      <span class="section-tag">Integrated Module · 3D Electromechanical Load Simulation</span>
+      <h2 class="section-title">3D Three-Phase Motor Lab — Induction Motor Behavior on the Secondary Bus</h2>
+      <p class="section-lead">
+        Explore an industrial three-phase squirrel-cage induction motor connected to the secondary busbar of the distribution transformer in interactive 3D below.
+        To test undervoltage sag effects, lower the line voltage slider ($400\text{ V} \rightarrow 320\text{ V}$) and switch
+        <strong>Slip Mode → From Load</strong> to observe increased rotor slip or motor stalling when load torque exceeds breakdown torque.
+      </p>
+
+      <div class="motor-frame-wrap">
+        <div class="motor-frame-bar">
+          <div class="dots">
+            <span class="dot" style="background:#ef4444"></span>
+            <span class="dot" style="background:#facc15"></span>
+            <span class="dot" style="background:#22c55e"></span>
+            <strong style="margin-left:8px">Three-Phase Motor Lab · 3D Interactive Simulator</strong>
+          </div>
+          <a href="three-phase-motor-lab.html" target="_blank" rel="noopener" class="btn" style="padding:4px 12px;font-size:.75rem">↗ Open Full-Screen in New Tab</a>
+        </div>
+        <iframe
+          src="three-phase-motor-lab.html"
+          class="motor-iframe"
+          title="3D Three-Phase Induction Motor Simulator"
+          loading="lazy">
+        </iframe>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="container">
+      Three-Phase Transformer Neutral Shift Analysis (Scenario A) &amp; 3D Induction Motor Laboratory · Python / MATLAB + Three.js + Plotly.js + Gemini AI
+    </div>
+  </footer>
+
+  <!-- GEMINI AI SENIOR ELECTRICAL & 3-PHASE MOTOR ENGINEER ASSISTANT -->
+  <button id="ai-fab" class="ai-fab" type="button" aria-label="Open AI Electrical Engineer Assistant">
+    <span class="pulse"></span>
+    <span>🤖 AI Electrical &amp; 3~ Motor Specialist</span>
+  </button>
+
+  <section id="ai-drawer" class="ai-drawer" hidden aria-label="Gemini AI Senior Electrical Engineer Chat">
+    <div class="ai-head">
+      <div>
+        <strong>⚡ Senior Electrical Engineer (Gemini AI)</strong>
+        <small id="ai-status-sub">Three-Phase Induction Motor &amp; Transformer Specialist</small>
+      </div>
+      <button id="ai-close" class="ai-close" type="button" aria-label="Close">×</button>
+    </div>
+
+    <div class="ai-quick">
+      <button type="button" class="ai-chip" data-q="Analyze the current 3D three-phase induction motor operating point (RPM, slip, electromagnetic torque, V/f ratio, power factor, and efficiency) from an electrical engineering standpoint.">⚙ Analyze Live 3D Motor</button>
+      <button type="button" class="ai-chip" data-q="Evaluate the current three-phase transformer phase voltages and neutral shift against EN 50160 limits, and explain how this voltage unbalance affects a three-phase induction motor.">⚡ Diagnose Transformer &amp; Neutral Shift</button>
+      <button type="button" class="ai-chip" data-q="Explain the difference between Star (Y) and Delta (Δ) winding connections in a three-phase induction motor, including starting current and torque impact.">Star (Y) vs. Delta (Δ)</button>
+      <button type="button" class="ai-chip" data-q="How do air-gap magnetic flux and breakdown torque change in a three-phase induction motor if frequency (Hz) is increased while line voltage remains constant?">V/f Ratio &amp; Breakdown Torque</button>
+    </div>
+
+    <div id="ai-messages" class="ai-messages">
+      <div class="ai-msg bot">
+        <p>Hello! I am your AI <strong>Senior Electrical &amp; Electronics Engineer</strong> specializing in <strong>Three-Phase Induction Motors</strong> and <strong>Distribution Transformers / Grid Unbalance</strong>.</p>
+        <p>Use the quick-action chips above to run live diagnostics on your current <strong>3D Motor Lab or Transformer Simulator telemetry</strong>, or ask any technical question on equivalent circuits, slip, torque, VFD control, or neutral point shift.</p>
+      </div>
+    </div>
+
+    <form id="ai-form" class="ai-form">
+      <input id="ai-input" type="text" placeholder="Ask about 3-phase motors, slip, torque, VFD, or transformers…" autocomplete="off" />
+      <button id="ai-send" type="submit">Send</button>
+    </form>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>

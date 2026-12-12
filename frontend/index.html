@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Three-Phase Motor Lab · 3D Induction Motor Simulator</title>
+  <meta name="description" content="Realistic 3D three-phase induction motor simulation: interactive electrical engineering laboratory with frequency, voltage, pole count, slip, and load torque controls." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <span style="--c:var(--phase-r)"></span><span style="--c:var(--phase-s)"></span><span style="--c:var(--phase-t)"></span>
+      </div>
+      <div>
+        <h1>Three-Phase Motor Lab</h1>
+        <p>3D Three-Phase Induction Motor Simulator</p>
+      </div>
+    </div>
+    <div class="status">
+      <span id="api-status" class="pill pill-wait" title="Backend connection status">API: connecting…</span>
+      <span id="run-status" class="pill pill-stop">STOPPED</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- LEFT: CONTROL PANEL -->
+    <aside class="panel controls" aria-label="Motor control panel">
+      <h2>Control Panel</h2>
+
+      <div class="btn-row">
+        <button id="btn-start" class="btn btn-start">▶ START</button>
+        <button id="btn-stop" class="btn btn-stop" disabled>■ STOP</button>
+      </div>
+
+      <div class="field">
+        <label for="frequency">Frequency <output id="frequency-out">50 Hz</output></label>
+        <input type="range" id="frequency" min="10" max="100" step="1" value="50" />
+      </div>
+
+      <div class="field">
+        <label for="voltage">Voltage (Line-to-Line RMS) <output id="voltage-out">400 V</output></label>
+        <input type="range" id="voltage" min="100" max="500" step="5" value="400" />
+      </div>
+
+      <div class="field">
+        <span class="label">Number of Poles (P)</span>
+        <div class="seg" id="poles" role="radiogroup">
+          <button data-value="2">2</button>
+          <button data-value="4" class="active">4</button>
+          <button data-value="6">6</button>
+          <button data-value="8">8</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">Winding Connection</span>
+        <div class="seg" id="connection" role="radiogroup">
+          <button data-value="star" class="active">Star (Y)</button>
+          <button data-value="delta">Delta (Δ)</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">Slip Mode</span>
+        <div class="seg" id="slip_mode" role="radiogroup">
+          <button data-value="manual" class="active">Manual</button>
+          <button data-value="load">From Load</button>
+        </div>
+      </div>
+
+      <div class="field" id="slip-field">
+        <label for="slip">Slip (s) <output id="slip-out">4.0%</output></label>
+        <input type="range" id="slip" min="0.01" max="0.10" step="0.001" value="0.04" />
+      </div>
+
+      <div class="field">
+        <label for="load_torque">Load Torque <output id="load_torque-out">40 Nm</output></label>
+        <input type="range" id="load_torque" min="0" max="200" step="1" value="40" />
+      </div>
+
+      <h3>3D Visualization</h3>
+      <div class="btn-grid">
+        <button id="btn-cutaway" class="btn btn-ghost">✂ Cutaway View</button>
+        <button id="btn-field" class="btn btn-ghost">🧲 Rotating Field</button>
+        <button id="btn-phasecolor" class="btn btn-ghost">🎨 Phase Colors</button>
+        <button id="btn-autorotate" class="btn btn-ghost">⟳ Auto-Orbit</button>
+      </div>
+
+      <div class="parts">
+        <span class="label">Component Visibility</span>
+        <label><input type="checkbox" data-part="housing" checked /> Frame &amp; End Shields</label>
+        <label><input type="checkbox" data-part="stator" checked /> Stator Core</label>
+        <label><input type="checkbox" data-part="windings" checked /> Stator Windings</label>
+        <label><input type="checkbox" data-part="rotor" checked /> Rotor (Squirrel Cage)</label>
+        <label><input type="checkbox" data-part="shaft" checked /> Shaft &amp; Bearings</label>
+        <label><input type="checkbox" data-part="fan" checked /> Cooling Fan &amp; Cowl</label>
+      </div>
+
+      <div class="field">
+        <label for="slowmo">Animation Slow-Motion <output id="slowmo-out">1/20</output></label>
+        <input type="range" id="slowmo" min="1" max="6" step="1" value="3" />
+      </div>
+
+      <button id="btn-reset" class="btn btn-ghost wide">↺ Reset</button>
+    </aside>
+
+    <!-- CENTER: 3D VIEWPORT -->
+    <section class="viewer panel" aria-label="3D motor viewport">
+      <div id="scene"></div>
+      <div id="tooltip" class="tooltip" hidden></div>
+      <div class="viewer-hud">
+        <div><span>n<sub>s</sub></span><b id="hud-ns">1,500</b> rpm</div>
+        <div><span>n<sub>r</sub></span><b id="hud-nr">0</b> rpm</div>
+      </div>
+      <div class="viewer-hint">🖱 Drag: orbit · Scroll: zoom · Right-click: pan · Click component: inspect</div>
+      <div id="loading" class="loading">Loading 3D motor model…</div>
+      <div id="part-info" class="part-info" hidden>
+        <button class="close" id="part-info-close" aria-label="Close">×</button>
+        <h4 id="part-info-title"></h4>
+        <p id="part-info-text"></p>
+      </div>
+    </section>
+
+    <!-- RIGHT: LIVE TELEMETRY READOUTS -->
+    <aside class="panel readouts" aria-label="Live electrical readouts">
+      <h2>Live Telemetry</h2>
+      <div class="gauge-grid">
+        <div class="gauge big"><span>RPM (Rotor)</span><b id="v-rpm">0</b><small id="v-rpm-sub">target 1,440 rpm</small></div>
+        <div class="gauge"><span>Synchronous Speed</span><b id="v-ns">1,500</b><small>rpm · 120f/P</small></div>
+        <div class="gauge"><span>Slip</span><b id="v-slip">4.00</b><small>%</small></div>
+        <div class="gauge"><span>Frequency</span><b id="v-freq">50</b><small>Hz · ω=<i id="v-omega">314</i> rad/s</small></div>
+        <div class="gauge"><span>Line Voltage</span><b id="v-vll">400</b><small>V RMS</small></div>
+        <div class="gauge"><span>Phase Voltage</span><b id="v-vph">231</b><small>V RMS</small></div>
+        <div class="gauge"><span>Line Current</span><b id="v-iline">0.0</b><small>A RMS</small></div>
+        <div class="gauge"><span>Torque (EM)</span><b id="v-torque">0.0</b><small>Nm</small></div>
+        <div class="gauge"><span>Power Factor</span><b id="v-pf">–</b><small>cos φ</small></div>
+        <div class="gauge"><span>Input Power</span><b id="v-pin">0.00</b><small>kW</small></div>
+        <div class="gauge"><span>Output Power</span><b id="v-pout">0.00</b><small>kW</small></div>
+        <div class="gauge"><span>Efficiency</span><b id="v-eff">–</b><small>%</small></div>
+      </div>
+
+      <div class="info-box">
+        <div class="row"><span>Connection</span><b id="v-conn">Star (Y)</b></div>
+        <div class="row"><span>Breakdown Torque</span><b id="v-tmax">–</b></div>
+        <div class="row"><span>Reactive Power</span><b id="v-q">–</b></div>
+        <div class="row"><span>Phase Angle φ</span><b id="v-phi">–</b></div>
+      </div>
+
+      <div id="warnings" class="warnings"></div>
+
+      <details class="formulas" open>
+        <summary>Governing Equations</summary>
+        <p><code>n<sub>s</sub> = 120·f / P</code></p>
+        <p><code>n<sub>r</sub> = n<sub>s</sub>·(1 − s)</code></p>
+        <p><code>V<sub>R</sub> = V<sub>p</sub>·sin(ωt)</code></p>
+        <p><code>V<sub>S</sub> = V<sub>p</sub>·sin(ωt − 120°)</code></p>
+        <p><code>V<sub>T</sub> = V<sub>p</sub>·sin(ωt + 120°)</code></p>
+        <p><code>T = 3·I<sub>2</sub>²·(R<sub>2</sub>/s) / ω<sub>s</sub></code></p>
+      </details>
+      <p class="model-note" id="model-note">Current, torque, power factor, and efficiency are estimated using assumed equivalent-circuit parameters and do not represent physical test measurements.</p>
+    </aside>
+
+    <!-- BOTTOM: LIVE CHARTS -->
+    <section class="charts panel" aria-label="Electrical waveform and performance charts">
+      <div class="chart-tabs">
+        <h2>Live Waveforms &amp; Performance Curves</h2>
+      </div>
+      <div class="chart-grid">
+        <div class="chart" id="chart-voltage"></div>
+        <div class="chart" id="chart-current"></div>
+        <div class="chart" id="chart-rpm"></div>
+        <div class="chart" id="chart-ts"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Three-Phase Motor Lab · Python Flask + Three.js + Plotly.js · Educational Engineering Simulation
+  </footer>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
