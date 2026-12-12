@@ -1,0 +1,23 @@
+# Environment variables & API keys (NEVER commit secrets!)
+.env
+*.env
+backend/.env
+
+# Python virtual environment & bytecode
+venv/
+backend/venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Node / Vite build artifacts
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
